@@ -1,0 +1,115 @@
+name: Build drover DLL (Release Win32 & Win64)
+
+on:
+  push:
+    branches: [ master, main ]
+  pull_request:
+    branches: [ master, main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Free Pascal 3.2.2 (Win32 + Win64 cross)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $tmp = "$env:RUNNER_TEMP\fpc"
+          New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+
+          $win32Url = "https://downloads.sourceforge.net/project/freepascal/Win32/3.2.2/fpc-3.2.2.i386-win32.exe"
+          $win64CrossUrl = "https://downloads.sourceforge.net/project/freepascal/Win32/3.2.2/fpc-3.2.2.i386-win32.cross.x86_64-win64.exe"
+
+          Write-Host "Downloading FPC 3.2.2 Win32..."
+          curl.exe -fSL --retry 3 -o "$tmp\fpc-win32.exe" $win32Url
+          Write-Host "Downloading FPC 3.2.2 Win64 cross-compiler..."
+          curl.exe -fSL --retry 3 -o "$tmp\fpc-win64-cross.exe" $win64CrossUrl
+
+          Write-Host "Installing FPC 3.2.2 Win32..."
+          Start-Process -Wait -FilePath "$tmp\fpc-win32.exe" -ArgumentList "/VERYSILENT", "/NORESTART", "/SUPPRESSMSGBOXES", "/DIR=C:\FPC\3.2.2"
+          Write-Host "Installing FPC 3.2.2 Win64 cross-compiler..."
+          Start-Process -Wait -FilePath "$tmp\fpc-win64-cross.exe" -ArgumentList "/VERYSILENT", "/NORESTART", "/SUPPRESSMSGBOXES", "/DIR=C:\FPC\3.2.2"
+
+          "C:\FPC\3.2.2\bin\i386-win32" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Verify FPC installation
+        shell: cmd
+        run: |
+          fpc -iV
+          fpc -Pi386 -Twin32 -iTP -iTO
+          fpc -Px86_64 -Twin64 -iTP -iTO
+
+      - name: Build drover.dll (Release, Win32)
+        shell: cmd
+        run: |
+          if not exist Win32\Release mkdir Win32\Release
+          fpc -B -Pi386 -Twin32 -Mdelphiunicode -O3 -Xs -XX -CX -FUWin32\Release -FEWin32\Release -oWin32\Release\drover.dll drover.dpr
+          copy /Y Win32\Release\drover.dll Win32\Release\version.dll
+
+      - name: Build drover.dll (Release, Win64)
+        shell: cmd
+        run: |
+          if not exist Win64\Release mkdir Win64\Release
+          fpc -B -Px86_64 -Twin64 -Mdelphiunicode -O3 -Xs -XX -CX -FUWin64\Release -FEWin64\Release -oWin64\Release\drover.dll drover.dpr
+          copy /Y Win64\Release\drover.dll Win64\Release\version.dll
+
+      - name: Verify built DLLs (PE headers & exports)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $dumpbin = Get-ChildItem -Path "$vsPath\VC\Tools\MSVC" -Recurse -Filter "dumpbin.exe" | Where-Object { $_.FullName -match "Hostx64\\x64" } | Select-Object -First 1
+
+          foreach ($arch in @("Win32", "Win64")) {
+            $dll = "$arch\Release\drover.dll"
+            if (-not (Test-Path $dll)) { throw "Missing $dll" }
+            $info = Get-Item $dll
+            Write-Host "=== $dll ($($info.Length) bytes) ==="
+            if ($dumpbin) {
+              & $dumpbin.FullName /headers $dll | Select-String "machine"
+              & $dumpbin.FullName /exports $dll
+            }
+          }
+
+      - name: Package release directory
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release\Win32, release\Win64 | Out-Null
+          Copy-Item Win32\Release\drover.dll release\Win32\drover.dll
+          Copy-Item Win32\Release\version.dll release\Win32\version.dll
+          Copy-Item Win64\Release\drover.dll release\Win64\drover.dll
+          Copy-Item Win64\Release\version.dll release\Win64\version.dll
+          if (Test-Path dist\drover.ini) {
+            Copy-Item dist\drover.ini release\drover.ini
+          }
+          if (Test-Path dist\drover-packet.bin) {
+            Copy-Item dist\drover-packet.bin release\drover-packet.bin
+          }
+
+      - name: Upload Win32 Release DLL
+        uses: actions/upload-artifact@v4
+        with:
+          name: drover-Win32-Release
+          path: |
+            Win32/Release/drover.dll
+            Win32/Release/version.dll
+
+      - name: Upload Win64 Release DLL
+        uses: actions/upload-artifact@v4
+        with:
+          name: drover-Win64-Release
+          path: |
+            Win64/Release/drover.dll
+            Win64/Release/version.dll
+
+      - name: Upload Combined Release Package
+        uses: actions/upload-artifact@v4
+        with:
+          name: drover-Release-all
+          path: release/

@@ -1,11 +1,20 @@
 unit Options;
 
+{$IFDEF FPC}
+{$MODE DELPHIUNICODE}
+{$ENDIF}
+
 interface
 
 uses
+{$IFDEF FPC}
+  SysUtils,
+  IniFiles;
+{$ELSE}
   System.SysUtils,
   System.IniFiles,
   System.RegularExpressions;
+{$ENDIF}
 
 const
   DLL_FILENAME = 'version.dll';
@@ -40,6 +49,83 @@ function GetExtraFilenames(const dir: string; forUninstall: boolean): TArray<str
 implementation
 
 procedure TProxyValue.ParseFromString(url: string);
+{$IFDEF FPC}
+var
+  s, schemeStr, authStr, hostPortStr, portStr: string;
+  p, colonPos, atPos, i: integer;
+  validScheme: boolean;
+begin
+  isSpecified := false;
+  prot := '';
+  login := '';
+  password := '';
+  host := '';
+  port := 0;
+  isHttp := false;
+  isSocks5 := false;
+  isAuth := false;
+
+  s := Trim(url);
+  if s = '' then
+    exit;
+
+  p := Pos('://', s);
+  if p > 1 then
+  begin
+    schemeStr := Copy(s, 1, p - 1);
+    validScheme := true;
+    for i := 1 to Length(schemeStr) do
+      if not CharInSet(schemeStr[i], ['a'..'z', 'A'..'Z', '0'..'9']) then
+      begin
+        validScheme := false;
+        break;
+      end;
+    if validScheme then
+    begin
+      prot := LowerCase(schemeStr);
+      Delete(s, 1, p + 2);
+    end;
+  end;
+
+  hostPortStr := s;
+  atPos := LastDelimiter('@', s);
+  if atPos > 0 then
+  begin
+    authStr := Copy(s, 1, atPos - 1);
+    colonPos := LastDelimiter(':', authStr);
+    if (colonPos > 1) and (colonPos < Length(authStr)) then
+    begin
+      login := Trim(Copy(authStr, 1, colonPos - 1));
+      password := Trim(Copy(authStr, colonPos + 1, MaxInt));
+      hostPortStr := Copy(s, atPos + 1, MaxInt);
+    end;
+  end;
+
+  colonPos := LastDelimiter(':', hostPortStr);
+  if (colonPos <= 1) or (colonPos >= Length(hostPortStr)) then
+    exit;
+
+  host := Trim(Copy(hostPortStr, 1, colonPos - 1));
+  portStr := Copy(hostPortStr, colonPos + 1, MaxInt);
+  if (host = '') or (portStr = '') then
+    exit;
+
+  for i := 1 to Length(portStr) do
+    if not CharInSet(portStr[i], ['0'..'9']) then
+      exit;
+
+  isSpecified := true;
+
+  if (prot = '') or (prot = 'https') then
+    prot := 'http';
+
+  port := StrToIntDef(portStr, 0);
+
+  isHttp := (prot = 'http');
+  isSocks5 := (prot = 'socks5');
+  isAuth := (login <> '') and (password <> '');
+end;
+{$ELSE}
 var
   match: TMatch;
 begin
@@ -73,6 +159,7 @@ begin
   isSocks5 := (prot = 'socks5');
   isAuth := (login <> '') and (password <> '');
 end;
+{$ENDIF}
 
 function TProxyValue.FormatToHttpEnv: string;
 begin
@@ -115,7 +202,12 @@ end;
 
 function GetExtraFilenames(const dir: string; forUninstall: boolean): TArray<string>;
 begin
+{$IFDEF FPC}
+  SetLength(result, 1);
+  result[0] := PACKET_FILENAME;
+{$ELSE}
   result := [PACKET_FILENAME];
+{$ENDIF}
 end;
 
 function SaveOptions(filename: string; opt: TDroverOptions): boolean;

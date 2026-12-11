@@ -1,9 +1,17 @@
 unit DiscordFolders;
 
+{$IFDEF FPC}
+{$MODE DELPHIUNICODE}
+{$ENDIF}
+
 interface
 
 uses
+{$IFDEF FPC}
+  SysUtils;
+{$ELSE}
   System.SysUtils;
+{$ENDIF}
 
 const
   DISCORD_FILENAME_MAIN = 'Discord.exe';

@@ -1,6 +1,23 @@
 library drover;
 
+{$IFDEF FPC}
+{$MODE DELPHIUNICODE}
+{$ASMMODE INTEL}
+{$ENDIF}
+
 uses
+{$IFDEF FPC}
+  SysUtils,
+  Windows,
+  DDetours,
+  WinSock2,
+  IniFiles,
+  Base64,
+  SocketManager,
+  Options,
+  Classes,
+  DiscordFolders;
+{$ELSE}
   System.SysUtils,
   Winapi.Windows,
   DDetours,
@@ -16,6 +33,7 @@ uses
   System.IOUtils,
   Classes,
   DiscordFolders;
+{$ENDIF}
 
 var
   RealGetFileVersionInfoA: pointer;
@@ -44,7 +62,7 @@ var
   RealGetCommandLineW: function: LPWSTR; stdcall;
 
   RealSocket: function(af, type_, protocol: integer): TSocket; stdcall;
-  RealWSASocket: function(af, type_, protocol: integer; lpProtocolInfo: LPWSAPROTOCOL_INFO; g: GROUP; dwFlags: DWORD)
+  RealWSASocket: function(af, type_, protocol: integer; lpProtocolInfo: {$IFDEF FPC}LPWSAPROTOCOL_INFOW{$ELSE}LPWSAPROTOCOL_INFO{$ENDIF}; g: GROUP; dwFlags: DWORD)
     : TSocket; stdcall;
   RealWSASend: function(s: TSocket; lpBuffers: LPWSABUF; dwBufferCount: DWORD; lpNumberOfBytesSent: PDWORD;
     dwFlags: DWORD; lpOverlapped: LPWSAOVERLAPPED; lpCompletionRoutine: LPWSAOVERLAPPED_COMPLETION_ROUTINE)
@@ -61,89 +79,225 @@ var
   proxyValue: TProxyValue;
   commandLineCache: string;
 
-procedure MyGetFileVersionInfoA;
+procedure MyGetFileVersionInfoA; {$IFDEF FPC}assembler; nostackframe;{$ENDIF}
 asm
+{$IFDEF FPC}
+  {$IFDEF CPUX86_64}
+  JMP QWORD PTR [RIP + RealGetFileVersionInfoA]
+  {$ELSE}
+  JMP DWORD PTR [RealGetFileVersionInfoA]
+  {$ENDIF}
+{$ELSE}
   JMP [RealGetFileVersionInfoA]
+{$ENDIF}
 end;
 
-procedure MyGetFileVersionInfoByHandle;
+procedure MyGetFileVersionInfoByHandle; {$IFDEF FPC}assembler; nostackframe;{$ENDIF}
 asm
+{$IFDEF FPC}
+  {$IFDEF CPUX86_64}
+  JMP QWORD PTR [RIP + RealGetFileVersionInfoByHandle]
+  {$ELSE}
+  JMP DWORD PTR [RealGetFileVersionInfoByHandle]
+  {$ENDIF}
+{$ELSE}
   JMP [RealGetFileVersionInfoByHandle]
+{$ENDIF}
 end;
 
-procedure MyGetFileVersionInfoExA;
+procedure MyGetFileVersionInfoExA; {$IFDEF FPC}assembler; nostackframe;{$ENDIF}
 asm
+{$IFDEF FPC}
+  {$IFDEF CPUX86_64}
+  JMP QWORD PTR [RIP + RealGetFileVersionInfoExA]
+  {$ELSE}
+  JMP DWORD PTR [RealGetFileVersionInfoExA]
+  {$ENDIF}
+{$ELSE}
   JMP [RealGetFileVersionInfoExA]
+{$ENDIF}
 end;
 
-procedure MyGetFileVersionInfoExW;
+procedure MyGetFileVersionInfoExW; {$IFDEF FPC}assembler; nostackframe;{$ENDIF}
 asm
+{$IFDEF FPC}
+  {$IFDEF CPUX86_64}
+  JMP QWORD PTR [RIP + RealGetFileVersionInfoExW]
+  {$ELSE}
+  JMP DWORD PTR [RealGetFileVersionInfoExW]
+  {$ENDIF}
+{$ELSE}
   JMP [RealGetFileVersionInfoExW]
+{$ENDIF}
 end;
 
-procedure MyGetFileVersionInfoSizeA;
+procedure MyGetFileVersionInfoSizeA; {$IFDEF FPC}assembler; nostackframe;{$ENDIF}
 asm
+{$IFDEF FPC}
+  {$IFDEF CPUX86_64}
+  JMP QWORD PTR [RIP + RealGetFileVersionInfoSizeA]
+  {$ELSE}
+  JMP DWORD PTR [RealGetFileVersionInfoSizeA]
+  {$ENDIF}
+{$ELSE}
   JMP [RealGetFileVersionInfoSizeA]
+{$ENDIF}
 end;
 
-procedure MyGetFileVersionInfoSizeExA;
+procedure MyGetFileVersionInfoSizeExA; {$IFDEF FPC}assembler; nostackframe;{$ENDIF}
 asm
+{$IFDEF FPC}
+  {$IFDEF CPUX86_64}
+  JMP QWORD PTR [RIP + RealGetFileVersionInfoSizeExA]
+  {$ELSE}
+  JMP DWORD PTR [RealGetFileVersionInfoSizeExA]
+  {$ENDIF}
+{$ELSE}
   JMP [RealGetFileVersionInfoSizeExA]
+{$ENDIF}
 end;
 
-procedure MyGetFileVersionInfoSizeExW;
+procedure MyGetFileVersionInfoSizeExW; {$IFDEF FPC}assembler; nostackframe;{$ENDIF}
 asm
+{$IFDEF FPC}
+  {$IFDEF CPUX86_64}
+  JMP QWORD PTR [RIP + RealGetFileVersionInfoSizeExW]
+  {$ELSE}
+  JMP DWORD PTR [RealGetFileVersionInfoSizeExW]
+  {$ENDIF}
+{$ELSE}
   JMP [RealGetFileVersionInfoSizeExW]
+{$ENDIF}
 end;
 
-procedure MyGetFileVersionInfoSizeW;
+procedure MyGetFileVersionInfoSizeW; {$IFDEF FPC}assembler; nostackframe;{$ENDIF}
 asm
+{$IFDEF FPC}
+  {$IFDEF CPUX86_64}
+  JMP QWORD PTR [RIP + RealGetFileVersionInfoSizeW]
+  {$ELSE}
+  JMP DWORD PTR [RealGetFileVersionInfoSizeW]
+  {$ENDIF}
+{$ELSE}
   JMP [RealGetFileVersionInfoSizeW]
+{$ENDIF}
 end;
 
-procedure MyGetFileVersionInfoW;
+procedure MyGetFileVersionInfoW; {$IFDEF FPC}assembler; nostackframe;{$ENDIF}
 asm
+{$IFDEF FPC}
+  {$IFDEF CPUX86_64}
+  JMP QWORD PTR [RIP + RealGetFileVersionInfoW]
+  {$ELSE}
+  JMP DWORD PTR [RealGetFileVersionInfoW]
+  {$ENDIF}
+{$ELSE}
   JMP [RealGetFileVersionInfoW]
+{$ENDIF}
 end;
 
-procedure MyVerFindFileA;
+procedure MyVerFindFileA; {$IFDEF FPC}assembler; nostackframe;{$ENDIF}
 asm
+{$IFDEF FPC}
+  {$IFDEF CPUX86_64}
+  JMP QWORD PTR [RIP + RealVerFindFileA]
+  {$ELSE}
+  JMP DWORD PTR [RealVerFindFileA]
+  {$ENDIF}
+{$ELSE}
   JMP [RealVerFindFileA]
+{$ENDIF}
 end;
 
-procedure MyVerFindFileW;
+procedure MyVerFindFileW; {$IFDEF FPC}assembler; nostackframe;{$ENDIF}
 asm
+{$IFDEF FPC}
+  {$IFDEF CPUX86_64}
+  JMP QWORD PTR [RIP + RealVerFindFileW]
+  {$ELSE}
+  JMP DWORD PTR [RealVerFindFileW]
+  {$ENDIF}
+{$ELSE}
   JMP [RealVerFindFileW]
+{$ENDIF}
 end;
 
-procedure MyVerInstallFileA;
+procedure MyVerInstallFileA; {$IFDEF FPC}assembler; nostackframe;{$ENDIF}
 asm
+{$IFDEF FPC}
+  {$IFDEF CPUX86_64}
+  JMP QWORD PTR [RIP + RealVerInstallFileA]
+  {$ELSE}
+  JMP DWORD PTR [RealVerInstallFileA]
+  {$ENDIF}
+{$ELSE}
   JMP [RealVerInstallFileA]
+{$ENDIF}
 end;
 
-procedure MyVerInstallFileW;
+procedure MyVerInstallFileW; {$IFDEF FPC}assembler; nostackframe;{$ENDIF}
 asm
+{$IFDEF FPC}
+  {$IFDEF CPUX86_64}
+  JMP QWORD PTR [RIP + RealVerInstallFileW]
+  {$ELSE}
+  JMP DWORD PTR [RealVerInstallFileW]
+  {$ENDIF}
+{$ELSE}
   JMP [RealVerInstallFileW]
+{$ENDIF}
 end;
 
-procedure MyVerLanguageNameA;
+procedure MyVerLanguageNameA; {$IFDEF FPC}assembler; nostackframe;{$ENDIF}
 asm
+{$IFDEF FPC}
+  {$IFDEF CPUX86_64}
+  JMP QWORD PTR [RIP + RealVerLanguageNameA]
+  {$ELSE}
+  JMP DWORD PTR [RealVerLanguageNameA]
+  {$ENDIF}
+{$ELSE}
   JMP [RealVerLanguageNameA]
+{$ENDIF}
 end;
 
-procedure MyVerLanguageNameW;
+procedure MyVerLanguageNameW; {$IFDEF FPC}assembler; nostackframe;{$ENDIF}
 asm
+{$IFDEF FPC}
+  {$IFDEF CPUX86_64}
+  JMP QWORD PTR [RIP + RealVerLanguageNameW]
+  {$ELSE}
+  JMP DWORD PTR [RealVerLanguageNameW]
+  {$ENDIF}
+{$ELSE}
   JMP [RealVerLanguageNameW]
+{$ENDIF}
 end;
 
-procedure MyVerQueryValueA;
+procedure MyVerQueryValueA; {$IFDEF FPC}assembler; nostackframe;{$ENDIF}
 asm
+{$IFDEF FPC}
+  {$IFDEF CPUX86_64}
+  JMP QWORD PTR [RIP + RealVerQueryValueA]
+  {$ELSE}
+  JMP DWORD PTR [RealVerQueryValueA]
+  {$ENDIF}
+{$ELSE}
   JMP [RealVerQueryValueA]
+{$ENDIF}
 end;
 
-procedure MyVerQueryValueW;
+procedure MyVerQueryValueW; {$IFDEF FPC}assembler; nostackframe;{$ENDIF}
 asm
+{$IFDEF FPC}
+  {$IFDEF CPUX86_64}
+  JMP QWORD PTR [RIP + RealVerQueryValueW]
+  {$ELSE}
+  JMP DWORD PTR [RealVerQueryValueW]
+  {$ENDIF}
+{$ELSE}
   JMP [RealVerQueryValueW]
+{$ENDIF}
 end;
 
 function MyGetEnvironmentVariableW(lpName: LPCWSTR; lpBuffer: LPWSTR; nSize: DWORD): DWORD; stdcall;
@@ -161,7 +315,11 @@ begin
       requiredSize := DWORD(Length(newValue)) + 1;
       if (lpBuffer = nil) or (nSize < requiredSize) then
         exit(requiredSize);
+{$IFDEF FPC}
+      Move(PWideChar(newValue)^, lpBuffer^, requiredSize * SizeOf(WideChar));
+{$ELSE}
       StringToWideChar(newValue, lpBuffer, nSize);
+{$ENDIF}
       result := Length(newValue);
       exit;
     end;
@@ -171,6 +329,34 @@ begin
 end;
 
 procedure FindDiscordDirs(list: TStringList);
+{$IFDEF FPC}
+var
+  sr: TSearchRec;
+  s, baseDir: string;
+begin
+  baseDir := IncludeTrailingPathDelimiter(ExtractFilePath(ExcludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0)))));
+  if DirectoryExists(baseDir) then
+  begin
+    if FindFirst(baseDir + 'app-*', faDirectory, sr) = 0 then
+    begin
+      try
+        repeat
+          if ((sr.Attr and faDirectory) <> 0) and (sr.Name <> '.') and (sr.Name <> '..') then
+          begin
+            s := IncludeTrailingPathDelimiter(baseDir + sr.Name);
+            if DirHasDiscordExecutable(s) then
+            begin
+              list.Add(s);
+            end;
+          end;
+        until FindNext(sr) <> 0;
+      finally
+        FindClose(sr);
+      end;
+    end;
+  end;
+end;
+{$ELSE}
 var
   subdirs: TArray<string>;
   s, subdir, baseDir: string;
@@ -189,6 +375,7 @@ begin
     end;
   end;
 end;
+{$ENDIF}
 
 procedure CopyFilesToAllDiscordDirs;
 var
@@ -216,6 +403,17 @@ begin
 
       if DirHasDiscordExecutable(dir) and not FileExists(dstOptionsPath) and not FileExists(dstDllPath) then
       begin
+{$IFDEF FPC}
+        CopyFileW(PWideChar(srcOptionsPath), PWideChar(dstOptionsPath), true);
+        CopyFileW(PWideChar(srcDllPath), PWideChar(dstDllPath), true);
+
+        for filename in extraFilenames do
+        begin
+          srcPath := currentProcessDir + filename;
+          if FileExists(srcPath) then
+            CopyFileW(PWideChar(srcPath), PWideChar(dir + filename), true);
+        end;
+{$ELSE}
         CopyFile(PChar(srcOptionsPath), PChar(dstOptionsPath), true);
         CopyFile(PChar(srcDllPath), PChar(dstDllPath), true);
 
@@ -225,6 +423,7 @@ begin
           if FileExists(srcPath) then
             CopyFile(PChar(srcPath), PChar(dir + filename), true);
         end;
+{$ENDIF}
       end;
     end;
   finally
@@ -283,7 +482,7 @@ begin
   sockManager.Add(result, type_, protocol);
 end;
 
-function MyWSASocket(af, type_, protocol: integer; lpProtocolInfo: LPWSAPROTOCOL_INFO; g: GROUP; dwFlags: DWORD)
+function MyWSASocket(af, type_, protocol: integer; lpProtocolInfo: {$IFDEF FPC}LPWSAPROTOCOL_INFOW{$ELSE}LPWSAPROTOCOL_INFO{$ENDIF}; g: GROUP; dwFlags: DWORD)
   : TSocket; stdcall;
 begin
   result := RealWSASocket(af, type_, protocol, lpProtocolInfo, g, dwFlags);
@@ -316,15 +515,27 @@ begin
   if uaStartPos < 1 then
     exit;
 
+{$IFDEF FPC}
+  uaEndPos := Pos(RawByteString(#13#10), Copy(pck, uaStartPos, MaxInt));
+  if uaEndPos < 1 then
+    exit;
+  uaEndPos := uaEndPos + uaStartPos - 1;
+{$ELSE}
   uaEndPos := Pos(RawByteString(#13#10), pck, uaStartPos);
   if uaEndPos < 1 then
     exit;
+{$ENDIF}
 
   uaLen := uaEndPos - uaStartPos;
 
+{$IFDEF FPC}
+  injectedData := 'Proxy-Authorization: Basic ' +
+    RawByteString(EncodeStringBase64(AnsiString(proxyValue.login + ':' + proxyValue.password)));
+{$ELSE}
   injectedData := 'Proxy-Authorization: Basic ' +
     RawByteString(TNetEncoding.Base64.EncodeBytesToString(BytesOf(RawByteString(proxyValue.login + ':' +
     proxyValue.password))));
+{$ENDIF}
 
   fillerLen := uaLen - Length(injectedData);
   if fillerLen < 6 then
@@ -365,6 +576,9 @@ var
   sockManagerItem: TSocketManagerItem;
   packetData: TBytes;
   packetPath: string;
+{$IFDEF FPC}
+  fs: TFileStream;
+{$ENDIF}
 begin
   if sockManager.IsFirstSend(sock, sockManagerItem) then
   begin
@@ -374,7 +588,18 @@ begin
       if FileExists(packetPath) then
       begin
         try
+{$IFDEF FPC}
+          fs := TFileStream.Create(packetPath, fmOpenRead or fmShareDenyNone);
+          try
+            SetLength(packetData, fs.Size);
+            if fs.Size > 0 then
+              fs.ReadBuffer(packetData[0], fs.Size);
+          finally
+            fs.Free;
+          end;
+{$ELSE}
           packetData := TFile.ReadAllBytes(packetPath);
+{$ENDIF}
           if Length(packetData) > 0 then
             sendto(sock, packetData[0], Length(packetData), 0, @lpTo, iTolen);
         except
@@ -399,7 +624,11 @@ var
   fdSet: TFDSet;
   tv: TTimeVal;
   i: integer;
+{$IFDEF FPC}
+  hostStart, hostEnd, portStart, portEnd: integer;
+{$ELSE}
   match: TMatch;
+{$ENDIF}
   sock: TSocket;
 begin
   result := false;
@@ -417,11 +646,28 @@ begin
 
   SetLength(s, len);
   Move(buf, s[1], len);
+{$IFDEF FPC}
+  hostStart := 9;
+  hostEnd := hostStart;
+  while (hostEnd <= Length(s)) and (s[hostEnd] in ['a'..'z', 'A'..'Z', '0'..'9', '.', '-']) do
+    Inc(hostEnd);
+  if (hostEnd = hostStart) or (hostEnd > Length(s)) or (s[hostEnd] <> ':') then
+    exit;
+  portStart := hostEnd + 1;
+  portEnd := portStart;
+  while (portEnd <= Length(s)) and (s[portEnd] in ['0'..'9']) do
+    Inc(portEnd);
+  if portEnd = portStart then
+    exit;
+  targetHost := Copy(s, hostStart, hostEnd - hostStart);
+  targetPort := StrToIntDef(string(Copy(s, portStart, portEnd - portStart)), 0);
+{$ELSE}
   match := TRegEx.match(string(s), '\ACONNECT ([a-z\d.-]+):(\d+)', [roIgnoreCase]);
   if not match.Success then
     exit;
   targetHost := RawByteString(match.Groups[1].Value);
   targetPort := StrToIntDef(match.Groups[2].Value, 0);
+{$ENDIF}
 
   sock := socketManagerItem.sock;
 
@@ -431,7 +677,11 @@ begin
     exit;
 
   FD_ZERO(fdSet);
+{$IFDEF FPC}
+  FD_SET(sock, fdSet);
+{$ELSE}
   _FD_SET(sock, fdSet);
+{$ENDIF}
   tv.tv_sec := 10;
   tv.tv_usec := 0;
 
@@ -505,15 +755,24 @@ var
   s: string;
 begin
   SetLength(s, MAX_PATH);
+{$IFDEF FPC}
+  GetSystemDirectoryW(PWideChar(s), MAX_PATH);
+  result := IncludeTrailingPathDelimiter(PWideChar(s));
+{$ELSE}
   GetSystemDirectory(PChar(s), MAX_PATH);
   result := IncludeTrailingPathDelimiter(PChar(s));
+{$ENDIF}
 end;
 
 procedure LoadOriginalVersionDll;
 var
   hOriginal: THandle;
 begin
+{$IFDEF FPC}
+  hOriginal := LoadLibraryW(PWideChar(GetSystemFolder + 'version.dll'));
+{$ELSE}
   hOriginal := LoadLibrary(PChar(GetSystemFolder + 'version.dll'));
+{$ENDIF}
   if hOriginal = 0 then
     raise Exception.Create('Error.');
 
@@ -572,7 +831,11 @@ begin
   RealGetCommandLineW := InterceptCreate(@GetCommandLineW, @MyGetCommandLineW, nil);
 
   RealSocket := InterceptCreate(@socket, @MySocket, nil);
+{$IFDEF FPC}
+  RealWSASocket := InterceptCreate(@WSASocketW, @MyWSASocket, nil);
+{$ELSE}
   RealWSASocket := InterceptCreate(@WSASocket, @MyWSASocket, nil);
+{$ENDIF}
   RealWSASend := InterceptCreate(@WSASend, @MyWSASend, nil);
   RealWSASendTo := InterceptCreate(@WSASendTo, @MyWSASendTo, nil);
   RealSend := InterceptCreate(@send, @MySend, nil);
