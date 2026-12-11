@@ -351,7 +351,7 @@ begin
           end;
         until FindNext(sr) <> 0;
       finally
-        FindClose(sr);
+        SysUtils.FindClose(sr);
       end;
     end;
   end;
@@ -601,14 +601,24 @@ begin
           packetData := TFile.ReadAllBytes(packetPath);
 {$ENDIF}
           if Length(packetData) > 0 then
+{$IFDEF FPC}
+            sendto(sock, @packetData[0], Length(packetData), 0, @lpTo, iTolen);
+{$ELSE}
             sendto(sock, packetData[0], Length(packetData), 0, @lpTo, iTolen);
+{$ENDIF}
         except
         end;
       end;
       payload := 0;
+{$IFDEF FPC}
+      sendto(sock, @payload, 1, 0, @lpTo, iTolen);
+      payload := 1;
+      sendto(sock, @payload, 1, 0, @lpTo, iTolen);
+{$ELSE}
       sendto(sock, pointer(@payload)^, 1, 0, @lpTo, iTolen);
       payload := 1;
       sendto(sock, pointer(@payload)^, 1, 0, @lpTo, iTolen);
+{$ENDIF}
       Sleep(50);
     end;
   end;
@@ -826,19 +836,28 @@ begin
 
   BuildCommandLineCache;
 
+{$IFDEF FPC}
+  RealGetEnvironmentVariableW := InterceptCreate(Pointer(@GetEnvironmentVariableW), Pointer(@MyGetEnvironmentVariableW));
+  RealCreateProcessW := InterceptCreate(Pointer(@CreateProcessW), Pointer(@MyCreateProcessW));
+  RealGetCommandLineW := InterceptCreate(Pointer(@GetCommandLineW), Pointer(@MyGetCommandLineW));
+
+  RealSocket := InterceptCreate(Pointer(@socket), Pointer(@MySocket));
+  RealWSASocket := InterceptCreate(Pointer(@WSASocketW), Pointer(@MyWSASocket));
+  RealWSASend := InterceptCreate(Pointer(@WSASend), Pointer(@MyWSASend));
+  RealWSASendTo := InterceptCreate(Pointer(@WSASendTo), Pointer(@MyWSASendTo));
+  RealSend := InterceptCreate(Pointer(@send), Pointer(@MySend));
+  RealRecv := InterceptCreate(Pointer(@recv), Pointer(@MyRecv));
+{$ELSE}
   RealGetEnvironmentVariableW := InterceptCreate(@GetEnvironmentVariableW, @MyGetEnvironmentVariableW, nil);
   RealCreateProcessW := InterceptCreate(@CreateProcessW, @MyCreateProcessW, nil);
   RealGetCommandLineW := InterceptCreate(@GetCommandLineW, @MyGetCommandLineW, nil);
 
   RealSocket := InterceptCreate(@socket, @MySocket, nil);
-{$IFDEF FPC}
-  RealWSASocket := InterceptCreate(@WSASocketW, @MyWSASocket, nil);
-{$ELSE}
   RealWSASocket := InterceptCreate(@WSASocket, @MyWSASocket, nil);
-{$ENDIF}
   RealWSASend := InterceptCreate(@WSASend, @MyWSASend, nil);
   RealWSASendTo := InterceptCreate(@WSASendTo, @MyWSASendTo, nil);
   RealSend := InterceptCreate(@send, @MySend, nil);
   RealRecv := InterceptCreate(@recv, @MyRecv, nil);
+{$ENDIF}
 
 end.
